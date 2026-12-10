@@ -50,12 +50,23 @@ export const api = {
     mode: DownloadMode,
     formatId: string | null,
     scope: DownloadScope,
+    playlistStart: number | null,
+    playlistEnd: number | null,
   ) =>
     request<DownloadTask>("/api/downloads", {
       method: "POST",
-      body: JSON.stringify({ url, mode, format_id: formatId, scope }),
+      body: JSON.stringify({
+        url,
+        mode,
+        format_id: formatId,
+        scope,
+        playlist_start: playlistStart,
+        playlist_end: playlistEnd,
+      }),
     }),
   listDownloads: () => request<DownloadTask[]>("/api/downloads"),
+  clearHistory: () =>
+    request<{ deleted: number }>("/api/downloads", { method: "DELETE" }),
   cancelDownload: (id: string) =>
     request<DownloadTask>(`/api/downloads/${encodeURIComponent(id)}`, {
       method: "DELETE",

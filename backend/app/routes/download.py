@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import FileResponse
 
-from app.models import DownloadRequest, DownloadResponse
+from app.models import ClearHistoryResponse, DownloadRequest, DownloadResponse
 from app.services.task_manager import TaskManager
 
 router = APIRouter(prefix="/api/downloads", tags=["downloads"])
@@ -14,7 +14,12 @@ def _manager(request: Request) -> TaskManager:
 @router.post("", response_model=DownloadResponse, status_code=status.HTTP_202_ACCEPTED)
 async def create_download(payload: DownloadRequest, request: Request) -> DownloadResponse:
     task = _manager(request).create(
-        str(payload.url), payload.mode, payload.format_id, payload.scope
+        str(payload.url),
+        payload.mode,
+        payload.format_id,
+        payload.scope,
+        payload.playlist_start,
+        payload.playlist_end,
     )
     return DownloadResponse.model_validate(task)
 
@@ -24,6 +29,11 @@ async def list_downloads(request: Request) -> list[DownloadResponse]:
     return [
         DownloadResponse.model_validate(task) for task in _manager(request).list()
     ]
+
+
+@router.delete("", response_model=ClearHistoryResponse)
+async def clear_downloads(request: Request) -> ClearHistoryResponse:
+    return ClearHistoryResponse(deleted=_manager(request).clear_finished())
 
 
 @router.get("/{task_id}", response_model=DownloadResponse)
@@ -53,8 +63,6 @@ async def get_download_file(
     task = manager.get(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Descarga no encontrada")
-    if task.status != "completed":
-        raise HTTPException(status_code=409, detail="La descarga aún no finalizó")
     filenames = task.filenames or ([task.filename] if task.filename else [])
     if index < 0 or index >= len(filenames):
         raise HTTPException(status_code=404, detail="Archivo no disponible")

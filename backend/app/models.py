@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, HttpUrl
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
 
 def _validate_youtube_url(value: HttpUrl) -> HttpUrl:
@@ -27,6 +27,22 @@ class DownloadRequest(BaseModel):
     mode: Mode = "video"
     format_id: str | None = None
     scope: Scope = "single"
+    playlist_start: int | None = Field(default=None, ge=1)
+    playlist_end: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def _validate_playlist_range(self) -> "DownloadRequest":
+        if self.scope != "playlist":
+            self.playlist_start = None
+            self.playlist_end = None
+            return self
+        if self.playlist_end is not None:
+            start = self.playlist_start or 1
+            if self.playlist_end < start:
+                raise ValueError(
+                    "playlist_end debe ser mayor o igual que playlist_start"
+                )
+        return self
 
 
 class VideoFormat(BaseModel):
@@ -68,16 +84,37 @@ class VideoInfoResponse(BaseModel):
     ]
 
 
+class ClearHistoryResponse(BaseModel):
+    deleted: int
+
+
+class DownloadFileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    filename: str
+    title: str | None = None
+    channel: str | None = None
+    webpage_url: str | None = None
+
+
 class DownloadResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
     url: str
+    title: str | None = None
+    channel: str | None = None
     mode: Mode
     format_id: str | None = None
     scope: Scope = "single"
+    playlist_start: int | None = None
+    playlist_end: int | None = None
+    playlist_position: int | None = None
+    playlist_total: int | None = None
     status: TaskStatus
     progress: float = 0.0
     filename: str | None = None
     filenames: list[str] = []
+    files: list[DownloadFileResponse] = []
+    failures: list[str] = []
     error: str | None = None
